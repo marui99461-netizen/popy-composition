@@ -562,4 +562,20 @@ app.get('/', async (c) => {
 // Serve the main application
 app.get('/index.html', serveStatic({ path: './index.html' }))
 
+// Serve all static files directly
+app.get('/*', async (c) => {
+  const path = c.req.path
+  
+  // If it's a file extension, try to serve as static
+  if (path.includes('.')) {
+    try {
+      return await serveStatic({ root: './' })(c)
+    } catch (e) {
+      return c.notFound()
+    }
+  }
+  
+  return c.notFound()
+})
+
 export default app

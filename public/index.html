@@ -577,15 +577,21 @@
     </div>
 </div>
 
-<script src="./app.js"></script>
-<script src="./app-part2.js"></script>
-<script src="./app-csv.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/app-part2.js"></script>
+<script src="/static/app-csv.js"></script>
 <script>
-// デバッグコード
-window.addEventListener('DOMContentLoaded', () => {
-    // appの初期化確認
-    setTimeout(() => {
-        if (window.app) {
+// アプリケーション初期化
+let app;
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('DOM loaded, initializing TeamManagementApp...');
+    try {
+        app = new TeamManagementApp();
+        window.app = app; // グローバルアクセス用
+        console.log('✅ TeamManagementApp initialized successfully');
+        
+        // 初期化確認（デバッグコード統合）
+        setTimeout(() => {
             console.log('✅ App initialized successfully');
             
             // ボタンの存在確認
@@ -614,20 +620,10 @@ window.addEventListener('DOMContentLoaded', () => {
                 }
             });
             
-        } else {
-            console.error('❌ App not initialized');
-        }
-    }, 2000);
-});
-</script>
-<!-- JavaScript Files -->
-<script src="/static/app.js"></script>
-<script>
-// アプリケーション初期化
-let app;
-document.addEventListener('DOMContentLoaded', function() {
-    console.log('DOM loaded, initializing TeamManagementApp...');
-    app = new TeamManagementApp();
+        }, 2000);
+    } catch (error) {
+        console.error('❌ Failed to initialize TeamManagementApp:', error);
+    }
 });
 </script>
 </body>
