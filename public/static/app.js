@@ -11,7 +11,7 @@ class TeamManagementApp {
         this.currentEmployeeDetailId = null;
         this.currentAvatarData = null;
         this.draggedEmployee = null;
-        this.employeeSortOrder = 'asc'; // 社員リストのソート順
+        this.employeeSortOrder = 'desc'; // 社員リストのソート順（デフォルト：降順）
 
         this.isLoading = false;
         this.lastUpdate = {
@@ -45,7 +45,7 @@ class TeamManagementApp {
         await this.loadData();
         this.setupEventListeners();
         this.render();
-        await this.testAPIConnection();
+        // 初期化時のAPI診断は削除（手動実行のみに変更）
         
         console.log('=== チーム管理アプリ初期化完了 ===');
         console.log('Final data state:', {
@@ -563,12 +563,12 @@ class TeamManagementApp {
         const sortAscBtn = document.getElementById('sortAscBtn');
         const sortDescBtn = document.getElementById('sortDescBtn');
         if (sortAscBtn && sortDescBtn) {
-            sortAscBtn.addEventListener('click', () => {
-                this.setSortOrder('asc');
-                this.renderEmployees();
-            });
             sortDescBtn.addEventListener('click', () => {
                 this.setSortOrder('desc');
+                this.renderEmployees();
+            });
+            sortAscBtn.addEventListener('click', () => {
+                this.setSortOrder('asc');
                 this.renderEmployees();
             });
         }
@@ -846,13 +846,17 @@ class TeamManagementApp {
         this.updateSyncStatus('disabled');
     }
     
-    // データの更新をチェック
-    async checkForUpdates() {
+    // データの更新をチェック（自動同期用）
+    async checkForUpdates(isManualSync = false) {
         if (this.isSyncing || !this.cloudSyncEnabled) return;
         
         try {
             this.isSyncing = true;
-            this.updateSyncStatus('checking');
+            
+            // 手動同期の場合のみ「同期チェック中...」を表示
+            if (isManualSync) {
+                this.updateSyncStatus('checking');
+            }
             
             // 各データタイプの最終更新時刻をAPI経由で取得
             const updates = await this.getRemoteUpdateTimes();
@@ -870,8 +874,18 @@ class TeamManagementApp {
             if (hasUpdates) {
                 console.log('🔄 データを同期しました');
                 this.render(); // 画面を更新
-                this.updateSyncStatus('synced');
+                
+                // 他デバイスからの更新通知を表示
+                this.showUpdateNotification();
+                
+                // 状態更新
+                if (isManualSync) {
+                    this.updateSyncStatus('synced');
+                } else {
+                    this.updateSyncStatus('uptodate'); // 自動同期では「最新」表示
+                }
             } else {
+                // 更新がない場合は「最新」表示
                 this.updateSyncStatus('uptodate');
             }
             
@@ -964,6 +978,71 @@ class TeamManagementApp {
         }
     }
     
+    // 他デバイスからの更新通知を表示
+    showUpdateNotification() {
+        // 通知メッセージを作成
+        const notification = document.createElement('div');
+        notification.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: #10b981;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            z-index: 9999;
+            font-size: 14px;
+            font-weight: 500;
+            max-width: 350px;
+            line-height: 1.4;
+            animation: slideIn 0.3s ease-out;
+        `;
+        notification.innerHTML = '🔄 他デバイスからのデータ更新があったため、画面を最新の情報に更新しました';
+        
+        // CSSアニメーションを追加（まだ存在しない場合）
+        if (!document.querySelector('#notification-styles')) {
+            const style = document.createElement('style');
+            style.id = 'notification-styles';
+            style.textContent = `
+                @keyframes slideIn {
+                    from {
+                        transform: translateX(100%);
+                        opacity: 0;
+                    }
+                    to {
+                        transform: translateX(0);
+                        opacity: 1;
+                    }
+                }
+                @keyframes slideOut {
+                    from {
+                        transform: translateX(0);
+                        opacity: 1;
+                    }
+                    to {
+                        transform: translateX(100%);
+                        opacity: 0;
+                    }
+                }
+            `;
+            document.head.appendChild(style);
+        }
+        
+        // 通知を画面に表示
+        document.body.appendChild(notification);
+        
+        // 4秒後に自動で非表示
+        setTimeout(() => {
+            notification.style.animation = 'slideOut 0.3s ease-in';
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            }, 300);
+        }, 4000);
+    }
+    
     // 手動同期
     async forceSyncFromCloud() {
         if (!this.cloudSyncEnabled) {
@@ -974,6 +1053,9 @@ class TeamManagementApp {
         try {
             this.updateSyncStatus('checking');
             console.log('🔄 手動同期を開始します...');
+            
+            // 手動同期フラグを付けてチェック実行
+            await this.checkForUpdates(true);
             
             // 全データを再読み込み
             await this.loadFromAPI();
@@ -1092,12 +1174,12 @@ class TeamManagementApp {
         const sortDescBtn = document.getElementById('sortDescBtn');
         
         if (sortAscBtn && sortDescBtn) {
-            if (order === 'asc') {
+            if (order === 'desc') {
+                sortDescBtn.className = 'px-3 py-1 text-xs bg-blue-500 text-white hover:bg-blue-600 transition-colors';
+                sortAscBtn.className = 'px-3 py-1 text-xs bg-gray-200 text-gray-700 hover:bg-gray-300 transition-colors';
+            } else {
                 sortAscBtn.className = 'px-3 py-1 text-xs bg-blue-500 text-white hover:bg-blue-600 transition-colors';
                 sortDescBtn.className = 'px-3 py-1 text-xs bg-gray-200 text-gray-700 hover:bg-gray-300 transition-colors';
-            } else {
-                sortAscBtn.className = 'px-3 py-1 text-xs bg-gray-200 text-gray-700 hover:bg-gray-300 transition-colors';
-                sortDescBtn.className = 'px-3 py-1 text-xs bg-blue-500 text-white hover:bg-blue-600 transition-colors';
             }
         }
     }

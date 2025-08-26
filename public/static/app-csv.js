@@ -35,9 +35,9 @@ TeamManagementApp.prototype.exportUnifiedCSV = function() {
     
     // 各社員について処理
     this.employees.forEach(employee => {
-        // 社員の基本情報
+        // 社員の基本情報（IDを必ず含める）
         const employeeData = [
-            employee.id || '',
+            employee.id,  // 社員IDを必須として出力
             employee.name || '',
             employee.department || '',
             employee.position || '',
@@ -456,26 +456,41 @@ TeamManagementApp.prototype.importUnifiedCSV = async function(fileContent) {
             const validMembers = [];
             for (let i = 0; i < teamMembersList.length; i++) {
                 const memberInfo = teamMembersList[i];
-                const { employeeId, teamId, role } = memberInfo;
+                const { employeeId, employeeName, teamId, teamName, role } = memberInfo;
                 
                 console.log(`\n--- チームメンバー追加 ${i + 1}/${teamMembersList.length} ---`);
-                console.log(`社員ID: ${employeeId}, チームID: ${teamId}, 役割: ${role}`);
+                console.log(`社員: ${employeeName} (${employeeId}), チーム: ${teamName} (${teamId}), 役割: ${role}`);
                 
-                // IDでチームと社員を検索（作成済みのデータから）
-                const team = this.teams.find(t => t.id === teamId);
-                const employee = this.employees.find(e => e.id === employeeId);
+                // IDまたは名前でチームと社員を検索（より柔軟な検索）
+                let team = this.teams.find(t => t.id === teamId);
+                if (!team) {
+                    // IDで見つからない場合は名前で検索
+                    team = this.teams.find(t => t.name === teamName);
+                    if (team) {
+                        console.log(`チームを名前で発見: ${team.name} (${team.id})`);
+                    }
+                }
+                
+                let employee = this.employees.find(e => e.id === employeeId);
+                if (!employee) {
+                    // IDで見つからない場合は名前で検索
+                    employee = this.employees.find(e => e.name === employeeName);
+                    if (employee) {
+                        console.log(`社員を名前で発見: ${employee.name} (${employee.id})`);
+                    }
+                }
                 
                 console.log(`チーム検索結果: ${team ? `${team.name} (${team.id})` : '見つからない'}`);
                 console.log(`社員検索結果: ${employee ? `${employee.name} (${employee.id})` : '見つからない'}`);
                 
                 if (team && employee) {
-                    // 重複チェック
-                    const existingMember = validMembers.find(m => m.team_id === teamId && m.employee_id === employeeId);
+                    // 重複チェック（実際のIDを使用）
+                    const existingMember = validMembers.find(m => m.team_id === team.id && m.employee_id === employee.id);
                     if (!existingMember) {
                         const newMember = {
                             id: this.generateUUID(),
-                            team_id: teamId,
-                            employee_id: employeeId,
+                            team_id: team.id,  // 実際のteam.idを使用
+                            employee_id: employee.id,  // 実際のemployee.idを使用
                             role: role || 'メンバー',
                             created_at: Date.now(),
                             updated_at: Date.now()
@@ -490,7 +505,9 @@ TeamManagementApp.prototype.importUnifiedCSV = async function(fileContent) {
                     console.error('❌ エラー: チームまたは社員が見つかりません');
                     console.error('詳細:', {
                         teamId,
+                        teamName,
                         employeeId,
+                        employeeName,
                         teamExists: !!team,
                         employeeExists: !!employee,
                         availableTeams: this.teams.map(t => ({id: t.id, name: t.name})),
